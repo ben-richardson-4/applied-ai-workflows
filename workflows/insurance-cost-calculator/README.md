@@ -30,9 +30,26 @@ flowchart TD
   H --> I[Read back and validate]
 ```
 
-## Workflow definition
+## Engineering deep dive
 
-[View the sanitized n8n JSON export](workflow.json). This is a private review snapshot, not a runnable demo.
+### Incremental updates instead of rebuilding every deal
+
+The workflow resolves a deal from its name, locates the latest available quote for each carrier, and selects one of three modes: create a workbook, update a previously generated workbook, or convert a legacy manually built workbook. A hidden builder-state sheet records the source document behind each carrier column. On subsequent runs, code distinguishes new, changed, unchanged and missing quotes; existing carrier data is preserved rather than silently discarded.
+
+### Evidence-backed extraction and bounded AI
+
+The first pass uses label-anchored patterns and table-heading order to extract financial terms, retaining the corresponding source snippets. When fields are missing or ambiguous, a narrow structured LLM request asks for only those terms and their verbatim supporting quotes. Code accepts an AI-suggested number only when both the quoted passage and number can be located in the source. Unverified values become questions for the broker rather than guesses. Scanned PDFs are detected and flagged, not treated as successfully extracted documents.
+
+### A form that adapts to the deal
+
+The initial form asks for the project name. Subsequent pages are generated from the actual quotes, workbook state and previous answers: the user can confirm proposed updates, resolve missing terms, choose among options and configure limits. Extra pages appear only when needed. Invalid answers return the user to the relevant page with prior selections preserved. This lets nontechnical teammates control a complex workflow without opening n8n.
+
+### Workbook integrity and traceability
+
+Financial calculations and workbook write plans are explicit code and spreadsheet formulas, not model-generated arithmetic. The workflow preserves formulas in existing cells, recalculates the workbook, reads the result back and checks for missing values and spreadsheet errors. A freshness guard prevents a rapid rerun from using stale workbook data. Each run records its source documents, intermediate extraction, setup, write plan and verification results. The final page summarizes changes and flags items for review.
+
+The output is verified using the same parser that powers the downstream quote comparison workflow. This is a producer–consumer compatibility check, not just a check that an Excel file exists.
+
 
 ## Screenshots
 
