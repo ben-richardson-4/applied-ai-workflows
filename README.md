@@ -24,6 +24,6 @@ I learn the workstream, map its decisions with the team, build in pilot mode, te
 
 ## About this repository
 
-This is a private portfolio draft. This portfolio documents the architecture, implementation decisions, user interfaces and results without distributing employer-owned workflow JSON, proprietary code, prompts or production configuration. Employee-facing form and hub screenshots are intended for inclusion; workflow-canvas screenshots are intentionally omitted. The hub screenshots contain employer branding and require approval before public sharing. Employer authorization and a separate publication review are required before making any part of this repository public.
+This portfolio documents the architecture, implementation decisions, user interfaces and results of my applied AI projects. It includes employee-facing form and hub screenshots, while excluding workflow JSON exports, proprietary code, prompts, production configuration and client data. The project descriptions distinguish production deployments from ongoing development.
 
 [View the employee-facing workflow hub](workflows/workflow-hub/README.md)
