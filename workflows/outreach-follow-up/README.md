@@ -25,6 +25,19 @@ flowchart TD
   E --> F[Weekly digest]
 ```
 
-## Workflow definition
+## Engineering deep dive
 
-[View the sanitized n8n JSON export](workflow.json). This is a private review snapshot, not a runnable demo.
+### Filter before calling a model
+
+The scheduled workflow reviews sent mail, groups messages by conversation, checks for replies since the most recent outreach, and filters out internal, recent or irrelevant messages. It retrieves message histories in batches and cleans quoted history and signatures before classification.
+
+### Understand whether a conversation is actually open
+
+A locally hosted open-weight model classifies the conversation into structured states such as an open request, stalled scheduling, meeting arranged, declined, deferred or politely closed. Only eligible open states proceed. Explicit rules require the original sender to have sent the last message, cap unanswered nudges, exclude threads previously included in a digest and prioritize the oldest eligible conversations.
+
+### Template-driven drafting in the original thread
+
+Instead of allowing an LLM to freely generate customer-facing copy, the workflow selects from approved follow-up templates. It checks earlier messages for each template's fingerprint phrase to avoid repeating the same wording, personalizes the greeting and adds the sender's signature. Microsoft Graph creates a reply draft in the existing Outlook conversation. A weekly digest surfaces the selected threads and draft links, and processed thread IDs are recorded to prevent repeat digests.
+
+The human reviews and sends the draft. The local model is used for interpreting conversation state, not writing outreach. This production workflow is the predecessor to the more general Conversation Follow-Up system.
+
