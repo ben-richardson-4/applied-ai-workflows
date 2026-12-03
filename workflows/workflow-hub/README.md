@@ -22,9 +22,18 @@ flowchart LR
   B --> D[Quote comparison form]
 ```
 
-## Workflow definition
+## Engineering deep dive
 
-[View the sanitized n8n JSON export](workflow.json). This is a private review snapshot, not a runnable demo.
+### A stable entry point for the whole team
+
+The hub is a small internal web page served directly by n8n using a webhook and HTML response. It organizes available deal tools by product line and gives team members direct links to the appropriate forms. Stable custom form routes allow the active workflow implementation to change without requiring employees to learn a new link.
+
+### Decouple the interface from workflow versions
+
+The team can launch a workflow without opening the editor or knowing which version is active. During development, a new workflow can be tested separately; the active route can be handed to the approved version, with the previous version retained inactive for rollback. The hub itself requires no separate web hosting. Its value is accessibility and operational simplicity, not node count.
+
+The screenshots below show the product-line menu and the insurance tool menu. Tax is another product-line category, not a claim of authorship over its workflows.
+
 
 ## Screenshots
 
