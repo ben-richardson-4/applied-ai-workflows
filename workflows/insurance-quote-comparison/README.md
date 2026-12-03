@@ -31,9 +31,28 @@ flowchart TD
   I --> J[Validate and render Word]
 ```
 
-## Workflow definition
+## Engineering deep dive
 
-[View the sanitized n8n JSON export](workflow.json). This is a private review snapshot, not a runnable demo.
+### Separate extraction from judgment
+
+Rather than asking an LLM to summarize an entire carrier letter in one pass, I split the task into two stages. First, the model segments each letter into traceable items using the carrier's wording, preserving headings and section references. Code checks that items appear in the source, identifies duplicate items and flags uncovered text. Second, the model classifies each item into a report section or an explicit exclusion category, recording a rationale.
+
+This makes each routing decision inspectable and reduces the risk that important language disappears during summarization.
+
+### Protect the meaning of carrier language
+
+An earlier paraphrasing approach lost a qualification in a carrier's wording. I changed the system to preserve source wording except for a small set of permitted edits. Code checks that all extracted items are accounted for, verifies section references and performs a word-level comparison. Deviations are surfaced for review, rather than assuming a well-formatted AI answer is correct. Uncertain items, missing carrier details and conflicting information trigger additional form pages with suggested answers.
+
+### Assemble and validate the report without AI
+
+Financial figures come from the internal cost workbook rather than being recalculated by the model. Code applies formatting and report rules, builds tables and conditional footnotes, and validates the resulting structured document against both a JSON Schema and cross-field business invariants. A schema can check shape, but business invariants check relationships between values and sections.
+
+### A deterministic Word renderer
+
+The workflow fills a familiar Word template using named bookmarks and document XML rather than asking an assistant to edit a document directly. It adjusts tables to the selected carriers and options and checks the rendered document for unresolved placeholders and unexpected table/section counts. It saves a versioned report rather than silently overwriting previous work, and provides a link to open the result in Word with a review list.
+
+The broker remains responsible for the final client-facing report; nothing is sent automatically.
+
 
 ## Screenshots
 
