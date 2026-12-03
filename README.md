@@ -24,6 +24,6 @@ I learn the workstream, map its decisions with the team, build in pilot mode, te
 
 ## About this repository
 
-This is a private portfolio draft. Workflow definitions are sanitized snapshots, not executable demos. No production credentials, client deliverables or execution records are intended to be included. Employee-facing form and hub screenshots are included; workflow-canvas screenshots are intentionally omitted. The hub screenshots contain employer branding and require approval before public sharing. Employer authorization and a separate publication review are required before making any part of this repository public.
+This is a private portfolio draft. This portfolio documents the architecture, implementation decisions, user interfaces and results without distributing employer-owned workflow JSON, proprietary code, prompts or production configuration. Employee-facing form and hub screenshots are intended for inclusion; workflow-canvas screenshots are intentionally omitted. The hub screenshots contain employer branding and require approval before public sharing. Employer authorization and a separate publication review are required before making any part of this repository public.
 
 [View the employee-facing workflow hub](workflows/workflow-hub/README.md)
