@@ -13,6 +13,7 @@ The pilot covers business development. It already saves teammates hours on outre
 ## How it works
 
 ```mermaid
+%%{init: {"look": "classic"}}%%
 flowchart TD
   A[New message in a thread] --> B[Rules filter out noise and excluded threads]
   B --> C[Decision model classifies the thread]
