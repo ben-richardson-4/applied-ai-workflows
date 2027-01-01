@@ -1,72 +1,99 @@
 # Conversation Follow-Up
 
-**Status:** Shadow testing / in development · **Workflow:** 89 nodes
+**Status:** In pilot with the team · **Workflow:** 109 active nodes · **Runs:** hourly, 7 AM to 9 PM
 
-Identifies outstanding commitments across email conversations using reusable automation and configurable business rules.
+Important email threads go quiet, and it is hard to remember who owes whom a reply. This system reads the team's email, works out which threads need a follow-up and when, and writes a draft in the sender's own style. Everything appears on a live dashboard, and a person reviews and sends every message.
 
-## Inputs and outputs
+The pilot covers business development. It already saves teammates hours on outreach and follow-ups, based on my estimate from team use. Deal and admin follow-ups come next, on the same workflow.
 
-- **Inputs:** Email conversations, CRM context, team configuration and follow-up rules
-- **Outputs:** Shadow review log and tracked conversation state; drafts and CRM writes are planned
+![Follow-up dashboard with two open follow-ups, each showing what is outstanding, a due date, a collapsed draft, and controls to snooze, reassign, delete or never suggest.](screenshots/follow-up-dashboard.png)
+
+*The team's follow-up dashboard. Names, firms and details in this image are fictional.*
 
 ## How it works
 
-1. Scan new messages across configured mailboxes and group threads using stable keys.
-2. Filter irrelevant messages and apply explicit rules to determine basic conversation state.
-3. Use a decision model for fixed-choice classification and escalate ambiguous or multi-part conversations to an LLM.
-4. Validate model responses, determine ownership and calculate follow-up timing using editable rules for interaction categories.
-5. Write proposed decisions to a shadow log for review; compare models and test logic before enabling production actions.
-
 ```mermaid
 flowchart TD
-  A[Email + CRM + settings] --> B[Rule-based filtering]
-  B --> C[Decision model]
-  C --> D{Needs deeper reasoning?}
-  D -->|Yes| E[LLM structured response]
-  D -->|No| F[Validate decisions]
-  E --> F
-  F --> G[Configurable owner and timing rules]
-  G --> H[Shadow review log]
+  A[New message in a thread] --> B[Rules filter out noise and excluded threads]
+  B --> C[Decision model classifies the thread]
+  C -->|Confident| T[Type of thread]
+  C -->|Not confident enough, or complex| D[LLM reads the thread]
+  D --> T
+  T -->|Business development: in pilot| F{Follow-up needed?}
+  T -.->|Deal and admin: after the pilot| F
+  F -->|Later| W[WAITING]
+  W -->|Due date arrives| O[OPEN: draft ready on the dashboard]
+  F -->|Now| O
+  F -->|No| K[CLOSED until a new message arrives]
+  O -->|Snooze| W
+  O -->|Delete| K
+  O -->|Never suggest| X[EXCLUDED even if new messages arrive]
+  O -->|Person reviews and sends| A
+  K -.->|New message| A
 ```
 
-## Engineering deep dive
+1. **Scan.** Each hour, the system reads new messages across the team's mailboxes and groups them into threads. Rules remove automated mail, calendar responses and internal-only threads.
+2. **Decide.** A decision model (Jev, from TypeSafe AI) answers fixed-choice questions: what type of thread is this, whose turn is it, and is a follow-up needed? Vendor pitches and other unrelated threads are closed here. If it is not confident enough, or the thread is complex, an LLM reads the thread instead. That can be Claude or an open-weight model served through Ollama, depending on a setting in the configuration workbook.
+3. **Schedule.** Code assigns an owner, a due date and a priority. Follow-ups that are not due yet wait.
+4. **Draft.** When a follow-up is due, an LLM writes a draft in the owner's style.
+5. **Act.** The follow-up opens on the dashboard, where the owner can review the draft, snooze, reassign or dismiss it. Nothing is sent automatically.
 
-### Persistent conversation memory
+## Key design decisions
 
-The Follow-Up Notebook is an n8n Data Table that maintains a row per thread and, when necessary, per independent conversational strand. It records the last message, participants, whose turn it is, owner, outstanding item, status and scheduled follow-up date. A separate last-run table supports incremental scanning. This is durable operational state, not merely context supplied to an LLM on each run.
+### One workflow for every type of follow-up
 
-A single email thread can contain more than one outstanding commitment. The workflow distinguishes those strands and checks participant overlap before associating a new model decision with an existing strand, defaulting to a new strand rather than taking over an unrelated one.
+I built the plumbing to assist autonomously with every type of follow-up in our business, and it can be extended to other businesses and types of email. Each type, such as business development, deal or admin, shares the same scanning, classification, scheduling, drafting and dashboard.
 
-### A follow-up lifecycle, not a one-off reminder
+Adding a new type mainly comes down to two decisions: what its categories are, and how long to wait before following up in each one. For deal emails, the categories could combine the stage of the deal with the counterparty on the thread:
 
-The workflow loads open, waiting and excluded notebook records and reads the corresponding CRM activities. A new message can supersede a previous decision. Waiting records become eligible for reconsideration when their due date arrives, even without a new email. Rules use business-day offsets and can respect an explicitly promised date, with a grace period when the other party owes the response.
+| Deal stage | Counterparty |
+| --- | --- |
+| Submission, underwriting, binding or issuance | The client, the client's counsel or the underwriter |
 
-The intended end-to-end design is:
+Each combination can have its own timing. For example, an underwriter's question at binding may need a faster follow-up than a client check-in at submission.
 
-```mermaid
-flowchart LR
-  A[New or updated conversation] --> B[Evaluate obligation]
-  B -->|Not yet due| C[WAITING]
-  C -->|Due date arrives| B
-  B -->|Due now| D[OPEN]
-  D --> E[Outlook draft and CRM activity]
-  E -->|Snooze| C
-  E -->|Dismiss or delete| F[Excluded or closed]
-  E -->|Person sends draft| G[Clear outstanding follow-up]
-  G -->|New relevant message| A
-```
+Wait times, priorities, exclusions and the decision model's questions live in the configuration workbook, an Excel file. The team can change them without touching the workflow.
 
-The December 1 shadow export contains the notebook, status checks, waiting/due routing and proposed action records. The automatic creation of Outlook drafts and CRM activities, along with the full send-to-clear lifecycle, are the intended production behavior described by the author; they were not yet implemented in that snapshot. Users are intended to retain control through snoozing, dismissing or sending drafts. No message is sent autonomously.
+### The right tool for each decision
 
-### Configurable business policy
+I matched each step to a tool by weighing its strengths, consistency and cost.
 
-Editable Excel settings define interaction categories, follow-up thresholds, wait times, priorities, exclusions, decision questions and team ownership. Backend execution state remains in n8n tables. This separation makes the design adaptable to other businesses: changing follow-up policy does not require rewriting the orchestration. The current implementation focuses on business-development follow-ups; broader deal and administrative policies are part of the design.
+| Tool | What it handles | Why |
+| --- | --- | --- |
+| **Code** | Filtering, ownership, due dates, status | It is deterministic: the same input always gives the same result, at no model cost |
+| **Decision model** | Clear, fixed-choice questions. It can handle about 70% of new messages | It costs a fraction of a cent per run, so most messages do not need a more expensive LLM. It also returns a confidence score, so code can tell when not to trust it |
+| **LLM** | Complex threads, and drafting. For example, someone writes that they will get back to us on a specific date | These need reading and judgment. A decision model with predefined questions can flag that a date was mentioned, but an LLM can extract the exact date |
 
-### Layered inference and deterministic safeguards
+Model answers are never used blindly. The LLM must reply in a fixed structure, and code checks the people, owner and dates before anything is saved.
 
-Fixed rules screen out automated messages, calendar responses and irrelevant threads, and prevent internal side conversations from appearing in client-facing context. A decision-only model answers configurable multiple-choice questions for clear cases; code decides whether its responses are sufficient. Ambiguous, multi-strand or time-sensitive conversations go to a more capable LLM with a structured response schema. Code then checks participants, ownership, strand identity and dates. CRM contact context is retrieved directly rather than maintained in a duplicate contact database.
+### Memory of every follow-up
 
-### Evaluation before deployment
+An LLM does not remember past runs, so the system keeps its own record. For each follow-up, a data table stores who is involved, whose turn it is, what is outstanding, the owner, the status, the due date and the draft. Each run picks up where the last one stopped.
 
-The workflow is tested in slices using offline code harnesses and shadow runs against a pilot mailbox. Proposed actions are recorded in a review workbook instead of affecting live CRM or email. I compare decision-model and LLM answers side by side and have tested cloud and locally hosted models against the same conversations, including malformed structured responses and classification disagreements. Provider choice is configurable. The goal is to enable production actions only after the team has reviewed the decisions and agreed that the system meets its requirements.
+Sometimes one thread contains separate discussions, such as two people who each need a different answer. The system tracks a separate follow-up for each, so closing one does not lose the other.
 
+### A lifecycle, not a one-time reminder
+
+- **Waiting** follow-ups open on their due date, even if no new message arrives. If someone says "try me in January," that date replaces the usual wait.
+- **Closed** threads are not forgotten. A new message sends the thread back through the full decision process.
+- **Excluded** threads stay out. "Never suggest" blocks follow-ups on that thread even when new messages arrive, unless someone turns it off.
+- **Sending a follow-up restarts the cycle.** The system sees the sent message and decides when to check again.
+
+### People stay in control
+
+The dashboard is where the team reviews and manages follow-ups. The next hourly run carries out each choice:
+
+| Action | What happens |
+| --- | --- |
+| **Snooze** | The follow-up leaves the dashboard and reopens on the date you choose |
+| **Reassign** | The follow-up moves to a teammate, with a new draft in their style |
+| **Delete** | The follow-up closes, but a new message can bring the thread back |
+| **Never suggest** | The thread is excluded, even if new messages arrive |
+
+### Drafts that sound like the sender
+
+Each teammate has a voice guide and a bank of their own past emails. Code identifies the situation, such as a first nudge or a reply after a meeting, and picks matching examples. The LLM writes only the body, while code adds the greeting, sign-off and signature. If a fact is missing, the model is told to leave a marked placeholder instead of guessing.
+
+### Tested before the team relied on it
+
+I first ran the system in shadow mode, where it recorded what it would have done in a review workbook without acting. I compare the decision model's answers with the LLM's on the same threads, and I have tested cloud and self-hosted models side by side. Confidence thresholds and the choice of model are settings, so I can adjust them as the pilot teaches us more.

@@ -12,7 +12,7 @@ I build AI-enabled systems for small businesses, with an emphasis on understandi
 | --- | --- | --- |
 | [Insurance Cost Calculator](workflows/insurance-cost-calculator/README.md) | Production | Turns carrier quotes into an internal Excel cost model, with source-backed extraction and dynamic human review. |
 | [Insurance Quote Comparison](workflows/insurance-quote-comparison/README.md) | Production | Produces a client-facing comparison of insurance offers using the verified internal cost model and carrier language. |
-| [Conversation Follow-Up](workflows/conversation-follow-up/README.md) | Shadow testing / in development | Identifies outstanding commitments across email conversations using reusable automation and configurable business rules. |
+| [Conversation Follow-Up](workflows/conversation-follow-up/README.md) | In pilot | Identifies outstanding commitments across email conversations using reusable automation and configurable business rules. |
 | [Meeting Summaries & Action Items](workflows/meeting-summaries/README.md) | Production | Converts internal Teams meetings into summaries, outstanding items and personalized Microsoft Planner tasks. |
 | [Outreach Follow-Up](workflows/outreach-follow-up/README.md) | Production | Finds unanswered business-development outreach and prepares follow-up drafts for human approval. |
 | [Workflow Hub](workflows/workflow-hub/README.md) | Production / supporting tool | Provides a stable entry point for team members to access workflow forms without navigating the n8n editor. |
